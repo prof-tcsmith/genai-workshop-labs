@@ -235,9 +235,9 @@ st.caption(
 st.markdown("#### Run a refund")
 st.caption("Two orders take two different governed paths. Pick one:")
 c1, c2 = st.columns(2)
-if c1.button("▶️ Order 4471 — enterprise, in window", use_container_width=True, type="primary"):
+if c1.button("▶️ Order 4471 — enterprise, in window", width="stretch", type="primary"):
     do_run("4471")
-if c2.button("▶️ Order 5012 — standard, expired", use_container_width=True):
+if c2.button("▶️ Order 5012 — standard, expired", width="stretch"):
     do_run("5012")
 with st.expander("…or try another order id"):
     other = st.text_input("Order id", "4471", label_visibility="collapsed")
@@ -304,7 +304,7 @@ def render_story() -> None:
                     "Nothing has executed yet."
                 )
                 yes, no = st.columns(2)
-                if yes.button("✅ Approve & execute", type="primary", use_container_width=True):
+                if yes.button("✅ Approve & execute", type="primary", width="stretch"):
                     audit("approval_decision", {"by": "human", "decision": "approved"})
                     result, blocked = call_tool("action", "issue_refund",
                                                 {"order_id": pending["order_id"], "amount": pending["amount"]})
@@ -313,7 +313,7 @@ def render_story() -> None:
                     audit("outcome", st.session_state["outcome"])
                     st.session_state["pending"] = None
                     st.rerun()
-                if no.button("🚫 Deny", use_container_width=True):
+                if no.button("🚫 Deny", width="stretch"):
                     audit("approval_decision", {"by": "human", "decision": "denied"})
                     a2a("Action", "Orchestrator", "Human denied the refund — no action taken.")
                     st.session_state["outcome"] = {"status": "denied", "result": None}
@@ -457,5 +457,6 @@ st.info(
 st.warning(
     "**What's missing — it hasn't been adversarially tested.** Governance rules only help if they hold "
     "up under attack (prompt injection, or tricking an agent into leaking data or making an unauthorized "
-    "payment). **➡️ Take-home — Red-team & govern** attacks the system, then turns the controls on to stop it."
+    "payment). **➡️ Going further — Red team** attacks the system, then turns the controls on to stop it."
 )
+st.page_link("pages/8_8._Red_team.py", label="8 · Red team →")

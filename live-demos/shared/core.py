@@ -1,4 +1,4 @@
-"""Shared infrastructure for the 8 progressive building blocks.
+"""Shared infrastructure for the building-blocks labs (seven on the route, two further).
 
 Provider-configurable: chat runs on **OpenAI** or **Anthropic (Claude)**, chosen
 in the sidebar (or via the ``LLM_PROVIDER`` secret/env var). Embeddings always go
@@ -74,10 +74,9 @@ def _openai_embed_key() -> str | None:
     return pasted or _secret("openai_api_key") or os.environ.get("OPENAI_API_KEY")
 
 
-# Today's route: the seven labs of the 60-minute hands-on hour — one lab per
-# page, numbered exactly as the handout sheets. This is the ONLY navigation
-# shown (auto page nav is off in .streamlit/config.toml); other pages stay
-# deployed but unlisted.
+# The route: seven labs, one per page, numbered exactly as the handout sheets.
+# This sidebar is the ONLY navigation shown (auto page nav is off in
+# .streamlit/config.toml), so a page that is not listed here cannot be reached.
 ROUTE_NAV = [
     ("pages/1_1._Chatbot.py", "1 · Chatbot"),
     ("pages/2_2._Memory.py", "2 · Memory"),
@@ -88,12 +87,22 @@ ROUTE_NAV = [
     ("pages/7_7._Multi-agent_and_governance.py", "7 · Multi-agent & governance"),
 ]
 
+# Two more labs to take further, off the main route. Listed below the seven so
+# they can be reached (Lab 7 ends by pointing at Lab 8).
+MORE_NAV = [
+    ("pages/8_8._Red_team.py", "8 · Red team"),
+    ("pages/9_9._Evaluate_and_validate.py", "9 · Evaluate & validate"),
+]
+
 
 def render_route_sidebar() -> None:
-    """Sidebar nav: home + the seven labs, nothing else."""
+    """Sidebar nav: home, the seven labs, then the two to take further."""
     with st.sidebar:
-        st.page_link("app.py", label="🧱 Home — today's route")
+        st.page_link("app.py", label="🧱 Home — the route")
         for path, label in ROUTE_NAV:
+            st.page_link(path, label=label)
+        st.caption("Going further")
+        for path, label in MORE_NAV:
             st.page_link(path, label=label)
         st.divider()
 
@@ -112,12 +121,12 @@ def render_key_sidebar() -> str | None:
     label = "Your Anthropic key (optional)" if prov == "anthropic" else "Your OpenAI key (optional)"
     placeholder = ("sk-ant-..." if prov == "anthropic" else "sk-...")
     if dflt:
-        placeholder = "workshop default active — paste to override"
+        placeholder = "shared key active — paste your own to override"
     sess_key = f"user_key_{prov}"
     entered = st.sidebar.text_input(
         label, type="password", value=st.session_state.get(sess_key, ""),
         placeholder=placeholder,
-        help="A workshop default may be configured. Paste your own to use it instead. "
+        help="A shared key may be configured. Paste your own to use it instead. "
              "Held in this browser session only — never stored or logged.",
     ).strip()
     st.session_state[sess_key] = entered
@@ -126,7 +135,7 @@ def render_key_sidebar() -> str | None:
     if entered:
         st.sidebar.caption(f"✅ Using **your** {PROVIDERS[prov]} key (entered).")
     elif dflt:
-        st.sidebar.caption(f"Using the **workshop default** {PROVIDERS[prov]} key.")
+        st.sidebar.caption(f"Using the **shared** {PROVIDERS[prov]} key.")
     else:
         st.sidebar.caption("No key yet — paste one above.")
     st.sidebar.caption(f"Model `{chat_model()}` · shared key — please be gentle.")
@@ -199,12 +208,13 @@ def get_client():
 
 
 def ensure_access() -> None:
-    """Gate the app behind a participant code — but ONLY when one is configured.
+    """Gate the app behind an access code — but ONLY when one is configured.
 
     On Streamlit Community Cloud, set ``workshop_passphrase_sha256`` (the SHA-256
     hash of the code, never the code itself) in the app's Secrets to require it.
     When no code is configured (e.g. local Docker), the gate is disabled so there
-    is zero friction running it yourself.
+    is zero friction running it yourself. The wording on screen is neutral: the
+    same gate serves a workshop and a class.
     """
     expected_hash = _secret("workshop_passphrase_sha256")
     expected_plain = _secret("workshop_passphrase")  # local-dev fallback only
@@ -213,8 +223,8 @@ def ensure_access() -> None:
     if st.session_state.get("_pass_ok"):
         return
     st.title("🔒 Enterprise AI — the building blocks")
-    st.caption("Enter the participant code from the workshop to continue.")
-    pw = st.text_input("Participant code", type="password")
+    st.caption("Enter the access code you were given to continue.")
+    pw = st.text_input("Access code", type="password")
     if st.button("Enter"):
         if expected_hash:
             ok = hashlib.sha256(pw.encode("utf-8")).hexdigest() == str(expected_hash).strip().lower()

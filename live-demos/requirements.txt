@@ -1,13 +1,20 @@
 # Touching this file forces Streamlit Cloud to rebuild the environment (a full
 # full process restart) - needed when shared/ modules change, because hot-reload
 # re-runs app.py against the OLD shared.core still cached in sys.modules.
-streamlit>=1.38
-openai>=1.40
-anthropic>=0.40
-numpy>=1.26
-mcp>=1.2
-pinecone>=5.0
-psycopg[binary]>=3.1
+#
+# PINNED 2026-12-26 to the versions these labs last ran on (July 2026). Unpinned,
+# every wake-from-sleep or rebuild installs the newest release of everything, and
+# openai, anthropic, mcp and pinecone have each had a MAJOR release since then:
+# mcp 2.x dropped mcp.server.fastmcp, which Lab 7 imports, so Lab 7 crashed.
+# Raise a pin only after running all the labs on the new version.
+streamlit==1.60.0
+openai==2.48.0
+anthropic==0.119.0
+numpy==2.5.1
+mcp==1.28.1
+pinecone==9.1.0
+psycopg[binary]==3.3.4
 # rebuild-stamp: v1.4.4 — try_this() added to shared/core (2026-07-18)
 
 # cache-bust: 2026-07-23 Lab 6 Neon order store (orderstore.py; +psycopg)
+# cache-bust: 2026-12-26 versions pinned; Lab 6 gate + calculator; Labs 8-9 linked

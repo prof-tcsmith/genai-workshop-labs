@@ -102,8 +102,11 @@ try_this(
     "you just read, so only it can be checked.",
     "Ask something the corpus cannot answer: **“What is the CEO's mobile number?”** The grounded "
     "side should **abstain**; watch whether the ungrounded side invents something.",
-    "Drop **Top-k** to 1 and re-ask the refund question. If the rule was split across chunks, the "
-    "answer quietly loses the detail — retrieval, not the model, decided that.",
+    # A two-document question, because the refund policy is ONE chunk at this chunk size:
+    # top-k 1 on the plain refund question still retrieves the whole rule, so nothing is lost.
+    "Ask a question that needs **two** documents: **“How long is the enterprise refund window, "
+    "and how do I reset my password?”** Then drop **Top-k** to 1 and ask it again. One chunk comes "
+    "back, so only one half can be answered — retrieval, not the model, decided that.",
     "Remove **refund_policy** from the store and re-ask. The grounded answer should now say it "
     "doesn't know. *Abstaining is engineered* — it comes from the instruction plus the missing "
     "context, not from the model being humble.",

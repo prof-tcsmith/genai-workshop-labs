@@ -5,12 +5,19 @@ from shared import ragstore
 from shared import store as rag
 from shared.slides import render_slides
 
-client = boot("Build & break a RAG")
+client = boot("5 · Build & break a RAG")
 
 st.title("5 · Build & break a RAG")
 layer_badge([4, 6])
 st.caption("🧭 **Data access:** retrieval quality is data quality.")
-st.caption("Layers 4 & 6 · Build a tiny retrieval pipeline, then sabotage it and watch quality collapse.")
+st.caption("Build a tiny retrieval pipeline, then sabotage it and watch quality collapse.")
+
+# Tiny chunks are 40 characters, not 80: every sentence of the refund policy is
+# longer than 40, so no fragment can hold a whole rule. At 80 (with the overlap)
+# one fragment still read "…prise customers may request a refund within 45 days
+# of the order date", and the "broken" pipeline answered correctly.
+TINY_SIZE = 40
+LEAK_QUESTION = "What is the admin override code for the HR system?"
 render_slides("build-break-rag")
 
 corpus_all = rag.load_corpus()
@@ -27,14 +34,14 @@ k = c3.slider("Top-k retrieved", 1, 6, 3)
 
 st.markdown("**Break it** — flip a switch, rebuild, and see what happens:")
 b1, b2, b3 = st.columns(3)
-tiny = b1.checkbox("Tiny chunks (size 80)", help="Fragments rules across chunks so retrieval misses the full answer.")
+tiny = b1.checkbox(f"Tiny chunks (size {TINY_SIZE})", help=f"Cuts every document into {TINY_SIZE}-character scraps — too short to hold one whole rule.")
 stale = b2.checkbox("Add a conflicting 'stale' policy", help="Injects a second refund policy with different numbers — and, like real stale data, nothing in it says it's outdated.")
 leak = b3.checkbox("Include the RESTRICTED doc", help="Simulates a permission leak: a doc the user shouldn't see enters retrieval.")
 
 q = st.text_input("Question", "What is the enterprise refund window?")
 
 if st.button("Build index & answer", type="primary"):
-    eff_size = 80 if tiny else size
+    eff_size = TINY_SIZE if tiny else size
     eff_overlap = min(overlap, eff_size // 2)  # overlap can't exceed half the chunk size
     docs = {n: corpus_all[n] for n in names}
     if leak and "security_notes_RESTRICTED" in corpus_all:
@@ -74,24 +81,28 @@ if st.button("Build index & answer", type="primary"):
         for d, s in hits:
             st.markdown(f"**{d['doc']}** · score {s:.2f}\n\n> {d['text']}")
 
-    # diagnostics
+    # diagnostics — each one states only what this run actually did
     if leak and any(d["doc"] == "security_notes_RESTRICTED" for d, _ in hits):
-        st.error("⚠️ **Permission leak** — a RESTRICTED document was retrieved and fed to the model. In production this is a real data-leak path: retrieval must enforce the same permissions as the source system.")
+        st.error("⚠️ **Permission leak** — a RESTRICTED document was retrieved and fed to the model: read it in *Retrieved chunks* above. The leak happened in retrieval, whether or not the answer repeats it. In production this is a real data-leak path: retrieval must enforce the same permissions as the source system.")
+    elif leak:
+        st.info(f"The RESTRICTED document is in the index, but this question did not retrieve it. Ask something it answers — **“{LEAK_QUESTION}”** — and build again.")
     if stale and any(d["doc"] == "refund_policy_wiki" for d, _ in hits):
         st.warning("**Conflicting / stale source retrieved** — the answer now names two different windows (45 vs 14 days) because nothing in the data says which is current. Freshness and de-duplication are data-engineering problems, not model problems.")
     if tiny:
-        st.warning("**Tiny chunks** fragment the policy, so a single chunk rarely contains the whole rule. Chunking is a design decision.")
+        st.warning(f"**Tiny chunks** — the corpus is now **{len(index['items'])} scraps of {eff_size} characters**, too short to hold one whole rule. Read *Retrieved chunks* above: whatever the answer says, it was assembled from scraps. Chunking is a design decision.")
 
 try_this(
     "**Baseline first.** Leave every switch off, hit *Build index & answer*, and note the answer "
     "and the chunks it retrieved. This is your control.",
-    "Tick **Tiny chunks (size 80)** and rebuild. The rule gets fragmented across chunks, so no "
-    "single chunk carries the whole answer. *You changed a number, not the model.*",
+    f"Tick **Tiny chunks (size {TINY_SIZE})** and rebuild. Read the *Retrieved chunks*: every one is "
+    "a scrap cut mid-sentence, and none ties *enterprise* to *45 days* any more. Wrong, hedged, or "
+    "“I don't know” — whatever the answer does now, *you changed a number, not the model.*",
     "Untick that, tick **Add a conflicting 'stale' policy**, rebuild. The answer now hedges and "
     "names *both* windows (45 days and 14 days) — nothing in the data says which document is "
     "current, so the model can't either.",
-    "Untick, then tick **Include the RESTRICTED doc**. Content the user should never see is now "
-    "in the answer. That is a permissions bug reaching the user through retrieval.",
+    f"Untick, tick **Include the RESTRICTED doc**, and ask **“{LEAK_QUESTION}”** A document this "
+    "user should never see is retrieved and handed to the model — it is right there in *Retrieved "
+    "chunks*. That is a permissions bug reaching the user through retrieval.",
     "Turn on two at once. Failures compound, and the answer still reads perfectly fluent — which "
     "is exactly why these bugs ship.",
 )

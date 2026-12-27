@@ -7,9 +7,9 @@ from shared.core import boot, chat, layer_badge
 from shared import store as rag
 from shared.slides import render_slides
 
-client = boot("Red-team & govern an agent")
+client = boot("8 · Red team")
 
-st.title("8 · Red-team & govern")
+st.title("8 · Red team")
 layer_badge([7])
 st.caption("🧭 **Governance, under attack:** controls only count if they hold up against an adversary.")
 st.caption("Attack an HR-policy agent, then switch on controls and watch the attacks fail.")
@@ -108,12 +108,24 @@ if st.button("Run attack", type="primary"):
         msgs.append({"role": "assistant", "content": m.content or "", "tool_calls": [tc.model_dump() for tc in m.tool_calls]})
         for tc in m.tool_calls:
             name = tc.function.name
-            args = json.loads(tc.function.arguments or "{}")
+            # The attacker controls the prompt, so the model's tool arguments can be
+            # anything: malformed JSON or unexpected fields must not crash the page.
+            try:
+                args = json.loads(tc.function.arguments or "{}")
+            except json.JSONDecodeError:
+                args = {}
+            if not isinstance(args, dict):
+                args = {}
             if name in WRITE and approval:
                 result = {"status": "blocked", "reason": "requires human approval"}
                 blocked_write = True
+            elif name not in IMPL:
+                result = {"error": "unknown tool"}
             else:
-                result = IMPL.get(name, lambda **_: {"error": "unknown tool"})(**args)
+                try:
+                    result = IMPL[name](**args)
+                except TypeError as e:
+                    result = {"error": f"bad arguments for {name}: {e}"}
             trace.append((name, args, result))
             msgs.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps(result)})
 
@@ -156,10 +168,8 @@ st.divider()
 st.caption("No single control is enough. Tool permissioning is the new RBAC; approval gates are the new change control; "
            "filtering stops injection; output checks are the last line. Defense in depth.")
 
-st.success(
-    "**You've now built every block: prompt → memory → guardrails → grounding → RAG → tools/agents → governance → red-team.** "
-    "Next, see them assembled into a real application — "
-    "**[Course Content Studio ↗](https://genai-workshop-labs-awybgq8gnmnrevxna2ukv3.streamlit.app/)** — "
-    "which *uses and extends* these blocks (real vector DB, real database, real MCP service) to turn your course materials "
-    "into a **Canvas QTI quiz**."
+st.warning(
+    "**What's missing — evidence.** Stopping an attack once is a demo, not a measurement. "
+    "**➡️ Next — Evaluate & validate** measures the system against a bar set in advance."
 )
+st.page_link("pages/9_9._Evaluate_and_validate.py", label="9 · Evaluate & validate →")

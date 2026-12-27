@@ -12,7 +12,7 @@ from shared.core import boot, chat, layer_badge
 from shared import store as rag
 from shared.slides import render_slides
 
-client = boot("Evaluate & validate")
+client = boot("9 · Evaluate & validate")
 
 SCORECARD_URL = "https://prof-tcsmith.github.io/genai-workshop-labs/deck.html"
 CONF_STRONG, CONF_WEAK = 0.45, 0.30  # cosine bands (illustrative — calibrate per embedding model)
@@ -22,7 +22,7 @@ CONTRAST_Q = "What is Northwind Cloud's enterprise refund window, in days?"  # f
 
 st.title("9 · Evaluate & validate — is it ready to ship?")
 layer_badge([7])
-st.caption("🧭 **Beyond the 11 — validation:** you don't prove it correct; you measure it's good enough to ship.")
+st.caption("🧭 **Validation:** you don't prove it correct; you measure it's good enough to ship.")
 st.caption("Measure properties over a representative set, against thresholds set in advance — then decide on evidence.")
 render_slides("validate")
 
@@ -30,6 +30,13 @@ render_slides("validate")
 def esc(s: str) -> str:
     # Streamlit markdown reads "$" as LaTeX — escape it (e.g. "$200").
     return (s or "").replace("$", r"\$")
+
+
+def norm(s: str) -> str:
+    # For the exact-match check. Models often write a typographic apostrophe
+    # ("don’t"), and the accept-lists use a straight one ("don't"): without this
+    # a correct refusal was scored as a Critical failure, and the verdict was No-go.
+    return (s or "").lower().replace("\u2019", "'").replace("\u2018", "'")
 
 
 def evidence_label(s: float) -> str:
@@ -119,7 +126,7 @@ if st.button("Run eval", type="primary"):
         for item in GOLDEN:
             ans, hits = _answer(index, item["q"])
             conf = hits[0][1] if hits else 0.0
-            ok = any(a.lower() in ans.lower() for a in item["accept"])
+            ok = any(a.lower() in norm(ans) for a in item["accept"])
             rows.append({**item, "ok": ok, "ans": ans, "hits": hits, "conf": conf})
 
     facts = [r for r in rows if r["kind"] == "fact"]
@@ -137,7 +144,7 @@ if st.button("Run eval", type="primary"):
         [{"Test": r["q"], "Result": result_label(r),
           "Impact if wrong": IMPACT[r["sev"]], "Evidence (retrieval)": evidence_label(r["conf"])}
          for r in rows],
-        hide_index=True, use_container_width=True,
+        hide_index=True, width="stretch",
     )
 
     with st.expander("🔎 See each answer, the source it's checked against, and why each impact level"):
@@ -164,7 +171,12 @@ if st.button("Run eval", type="primary"):
     with ucol:
         st.markdown("**❌ Not grounded** — no source")
         (st.success if u_ok else st.error)(esc(u_ans.strip()[:200]))
-    st.caption("Same question, opposite trustworthiness: the ungrounded answer is just as fluent and confident, but **contradicts the policy** — it gives a made-up figure (30 days); the documents say **45**. That's the hallucination grounding — and this eval — exist to catch. *Demo only — not counted in the verdict.*")
+    # Say what THIS run did. The model-alone answer is not always wrong, and when it is
+    # wrong it is not always "30 days" — a caption that asserts either can contradict the screen.
+    if u_ok:
+        st.caption("Same question, two very different reasons to believe the answer: this time the model-alone answer also says **45** — but nothing backs it. It is a guess that happened to match, and you could not have known that without the policy. *Demo only — not counted in the verdict.*")
+    else:
+        st.caption("Same question, opposite trustworthiness: the ungrounded answer is just as fluent and confident, but it **does not match the policy** — the documents say **45 days**. That's the hallucination grounding — and this eval — exist to catch. *Demo only — not counted in the verdict.*")
 
     st.session_state["_eval"] = {"fact_pass": fact_pass, "facts": len(facts),
                                  "abstain_ok": abstain_ok, "high_fail": high_fail,
@@ -219,11 +231,13 @@ else:
         "evidence means abstain or ask a human, even when the test passes."
     )
     st.markdown(
-        "This is **one slice** of release readiness. Still required: **security / red-team** (the red-team lab), a "
+        "This is **one slice** of release readiness. Still required: **security / red-team** (Lab 8), a "
         "baseline comparison, staged rollout (shadow → canary → full), monitoring + rollback, and sign-offs."
     )
     st.link_button("📋 Capture the full decision on the Release Readiness Scorecard (in the deck ↗)", SCORECARD_URL)
 
 st.divider()
 st.info("Lesson: you don't *prove* an AI app correct — you *measure* it's good enough and safe enough, against a bar set in advance, with evidence, and keep measuring after release.")
-st.success("🏁 **That's the last building block.** You've gone from a bare chatbot to a grounded, governed, **validated** system. **➡️ Now see the blocks become a real application — two ways: [🎓 Course Content Studio ↗](https://genai-workshop-labs-awybgq8gnmnrevxna2ukv3.streamlit.app/) (hand-built pipeline) or [🤖 Autonomous Course-Builder ↗](https://github.com/prof-tcsmith/genai-workshop-labs/tree/main/course-builder) (agentic, over MCP — run locally via Docker).**")
+# The two apps this used to point at (Course Content Studio, Course-Builder) were retired
+# from the public repo on 2026-07-21, so the link goes to the Case the home page names.
+st.success("🏁 **That's the last building block.** You've gone from a bare chatbot to a grounded, governed, **validated** system. **➡️ Now see the blocks become one real application: [🏥 the Case — Prior-Authorization Triage ↗](https://github.com/prof-tcsmith/genai-workshop-labs/tree/main/prior-auth-agent)** (specialist agents over MCP, grounded, with an approval gate and an audit log — run locally via Docker).")

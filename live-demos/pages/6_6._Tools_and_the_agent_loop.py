@@ -17,6 +17,7 @@ gate caught a write.
 """
 import ast
 import json
+import math
 import operator
 
 import streamlit as st
@@ -42,12 +43,38 @@ render_slides("tools-agent-loop")
 # orders (4471, 5012) are orderstore.SEED_ORDERS.
 
 # Safe arithmetic: an allow-list of AST node types -> operations. No eval().
+# "Safe" has to include TIME: `9**9**9` is eight characters and would pin this
+# server's one process for every person using the app. So powers are bounded,
+# the expression is short, and the result must be an ordinary finite number.
+_MAX_EXPR_CHARS = 200
+_MAX_POW_BASE = 1_000_000
+_MAX_POW_EXP = 100
+_MAX_RESULT_BITS = 1024
+
+
+def _bounded_pow(base, exp):
+    if abs(base) > _MAX_POW_BASE or abs(exp) > _MAX_POW_EXP:
+        raise ValueError("power too large for this calculator")
+    return operator.pow(base, exp)
+
+
 _BIN_OPS = {
     ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
-    ast.Div: operator.truediv, ast.Mod: operator.mod, ast.Pow: operator.pow,
+    ast.Div: operator.truediv, ast.Mod: operator.mod, ast.Pow: _bounded_pow,
     ast.FloorDiv: operator.floordiv,
 }
 _UNARY_OPS = {ast.UAdd: operator.pos, ast.USub: operator.neg}
+
+
+def _checked_number(value):
+    """Only a real, finite, reasonably sized number may leave the calculator."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError("result is not a real number")   # e.g. (-8) ** 0.5 is complex
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValueError("result is not a finite number")
+    if isinstance(value, int) and value.bit_length() > _MAX_RESULT_BITS:
+        raise ValueError("result too large for this calculator")
+    return value
 
 
 def _safe_eval(node):
@@ -177,10 +204,12 @@ class ToolServer:
 
     def _calculator(self, expression: str) -> dict:
         try:
-            value = _safe_eval(ast.parse(str(expression), mode="eval"))
+            if len(str(expression)) > _MAX_EXPR_CHARS:
+                raise ValueError(f"expression longer than {_MAX_EXPR_CHARS} characters")
+            value = _checked_number(_safe_eval(ast.parse(str(expression), mode="eval")))
             return {"expression": expression, "result": value}
-        except Exception as e:  # malformed / disallowed input -> structured error
-            return {"expression": expression, "error": str(e)}
+        except Exception as e:  # malformed / disallowed / oversized input -> structured error
+            return {"expression": expression, "error": str(e) or type(e).__name__}
 
     def _issue_refund(self, order_id: str, amount: float) -> dict:
         # The real, gated write: records a refund row in Neon (tagged to this
@@ -229,9 +258,10 @@ GATE_PENDING = "blocked: this write/irreversible action requires human approval"
 
 def _parse_args(raw: str) -> dict:
     try:
-        return json.loads(raw or "{}")
+        args = json.loads(raw or "{}")
     except json.JSONDecodeError:
         return {}
+    return args if isinstance(args, dict) else {}
 
 
 def _render_step(entry):
@@ -254,12 +284,47 @@ def _render_step(entry):
             st.json(entry["result"])
 
 
+def _work_queue(state) -> bool:
+    """Run the tool calls still owed for the current model turn, in order.
+
+    Returns False if it stopped at the approval gate (a write is now pending),
+    True once every call of the turn has its reply.
+
+    The queue lives in `state` because one model turn can ask for SEVERAL tools
+    ("refund orders 4471 and 5012"). The API rejects the next request unless
+    every tool_call id of that turn has a tool reply, so the calls that came
+    AFTER a held write must not be dropped: they wait in the queue and run when
+    the human has decided. A second write in the same turn gets its own gate.
+    """
+    messages = state["messages"]
+    queue = state.setdefault("queue", [])
+    while queue:
+        call = queue.pop(0)
+        entry = {"step": call["step"], "name": call["name"], "args": call["args"],
+                 "plan": call["plan"], "id": call["tool_call_id"]}
+        if server.is_write(call["name"]) and state["gate"]:
+            # HUMAN APPROVAL GATE: stop the loop and surface the proposed write.
+            # No reply to this tool_call_id yet — _settle() adds it after the decision.
+            state["pending"] = call
+            state["trace"].append({**entry, "gated": True,
+                                   "result": {"status": "blocked", "reason": GATE_PENDING}})
+            state["status"] = "awaiting_approval"
+            return False
+        result = server.call_tool(call["name"], call["args"])
+        state["trace"].append({**entry, "gated": False, "result": result})
+        messages.append({"role": "tool", "tool_call_id": call["tool_call_id"],
+                         "content": json.dumps(result)})
+    return True
+
+
 def _run_loop(state):
     """Resume the agent loop until it finishes, stops, or hits the approval gate.
 
     Mutates `state` (kept in session_state so the approval button can resume it).
     """
     messages = state["messages"]
+    if not _work_queue(state):  # first finish the turn the gate interrupted
+        return
     while state["step"] < state["max_steps"]:
         # The model acts as the MCP CLIENT — plan + decide which tool(s) to call.
         resp = chat(client, messages, tools=TOOLS, tool_choice="auto", max_tokens=600)
@@ -276,32 +341,30 @@ def _run_loop(state):
             "content": m.content or "",
             "tool_calls": [tc.model_dump() for tc in m.tool_calls],
         })
-        for tc in m.tool_calls:
-            name = tc.function.name
-            args = _parse_args(tc.function.arguments)
-            if server.is_write(name) and state["gate"]:
-                # HUMAN APPROVAL GATE: stop the loop and surface the proposed write.
-                state["pending"] = {
-                    "tool_call_id": tc.id, "name": name, "args": args,
-                    "step": state["step"], "plan": plan,
-                }
-                result = {"status": "blocked", "reason": GATE_PENDING}
-                state["trace"].append({
-                    "step": state["step"], "name": name, "args": args,
-                    "result": result, "plan": plan, "gated": True,
-                })
-                # Don't reply to this tool_call_id yet — we resume after approval.
-                state["status"] = "awaiting_approval"
-                return
-            result = server.call_tool(name, args)
-            state["trace"].append({
-                "step": state["step"], "name": name, "args": args,
-                "result": result, "plan": plan, "gated": False,
-            })
-            messages.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps(result)})
-            plan = ""  # only attach the plan to the first call of a multi-call turn
+        state["queue"] = [
+            {"tool_call_id": tc.id, "name": tc.function.name,
+             "args": _parse_args(tc.function.arguments), "step": state["step"],
+             "plan": plan if i == 0 else ""}  # the plan goes on the first call of a multi-call turn
+            for i, tc in enumerate(m.tool_calls)
+        ]
+        if not _work_queue(state):
+            return
     state["final"] = "(stopped after the max-step safety cap)"
     state["status"] = "max_steps"
+
+
+def _settle(state, result) -> None:
+    """Record the human's decision on the held write, reply to the model, resume."""
+    pending = state["pending"]
+    for entry in state["trace"]:
+        if entry.get("id") == pending["tool_call_id"]:  # by id: one turn may hold two refunds
+            entry["result"] = result
+            entry["gated"] = False
+    state["messages"].append({"role": "tool", "tool_call_id": pending["tool_call_id"],
+                              "content": json.dumps(result)})
+    state["pending"] = None
+    state["status"] = "running"
+    _run_loop(state)
 
 
 # --- The goal + controls ------------------------------------------------------
@@ -324,6 +387,7 @@ if st.button("Run agent", type="primary"):
         ],
         "trace": [],
         "pending": None,
+        "queue": [],   # tool calls of the current model turn still waiting to run
         "step": 0,
         "max_steps": max_steps,
         "gate": gate,
@@ -356,33 +420,11 @@ if state:
             cols = st.columns(2)
             if cols[0].button("✅ Approve & run", type="primary"):
                 # Execute the held write on the server, feed the result back, resume.
-                result = server.call_tool(pending["name"], pending["args"])
-                # Update the gated trace entry in place to show what actually ran.
-                for entry in state["trace"]:
-                    if entry["step"] == pending["step"] and entry["name"] == pending["name"]:
-                        entry["result"] = result
-                        entry["gated"] = False
-                state["messages"].append({
-                    "role": "tool", "tool_call_id": pending["tool_call_id"],
-                    "content": json.dumps(result),
-                })
-                state["pending"] = None
-                state["status"] = "running"
-                _run_loop(state)
+                _settle(state, server.call_tool(pending["name"], pending["args"]))
                 st.rerun()
             if cols[1].button("🚫 Deny"):
                 # Tell the model the write was denied; let it wrap up without it.
-                state["messages"].append({
-                    "role": "tool", "tool_call_id": pending["tool_call_id"],
-                    "content": json.dumps({"status": "denied", "reason": "human declined the write"}),
-                })
-                for entry in state["trace"]:
-                    if entry["step"] == pending["step"] and entry["name"] == pending["name"]:
-                        entry["result"] = {"status": "denied", "reason": "human declined the write"}
-                        entry["gated"] = False
-                state["pending"] = None
-                state["status"] = "running"
-                _run_loop(state)
+                _settle(state, {"status": "denied", "reason": "human declined the write"})
                 st.rerun()
 
     # --- Final answer ---------------------------------------------------------
@@ -406,7 +448,7 @@ if state:
         st.dataframe(
             [{"order_id": r["order_id"], "amount": float(r["amount"]),
               "written_at (UTC)": r["created_at"].strftime("%H:%M:%S")} for r in _refunds],
-            hide_index=True, use_container_width=True,
+            hide_index=True, width="stretch",
         )
 
     # --- The transcript, for the curious -------------------------------------

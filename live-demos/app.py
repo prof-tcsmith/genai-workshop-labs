@@ -8,23 +8,23 @@ ensure_access()
 render_route_sidebar()
 render_key_sidebar()
 
-st.title("🧱 Today's route — seven labs")
+st.title("🧱 The route — seven labs")
 st.write(
-    "The intro slides framed the **fundamentals**; this app is where you build them up. "
+    "This app builds an enterprise AI system **one piece at a time**. "
     "**Seven labs**, each demonstrating its ideas in **running code** — and each lab opens by "
     "*breaking* the one before it. "
-    "Pick a provider and paste the workshop key in the sidebar, then start at **Lab 1**."
+    "Pick a provider in the sidebar, then start at **Lab 1**."
 )
 
 if st.session_state.get("key"):
     st.success("Key connected — start at **Lab 1** below (or in the sidebar).")
 else:
-    st.info("⬅️ Pick a provider and paste the workshop key in the sidebar to begin.")
+    st.info("⬅️ Pick a provider and paste a key in the sidebar to begin.")
 
-# The seven labs of the 60-minute hands-on hour — one card per lab, titled as
-# on its handout sheet. Each lab fixes the problem the previous one just
-# exposed: forgets → answers anything → can't prove it → breaks on bad data →
-# can't act → can't govern the actor.
+# The seven labs — one card per lab, titled as on its handout sheet. Each lab
+# fixes the problem the previous one just exposed: forgets → answers anything →
+# can't prove it → breaks on bad data → can't act → can't govern the actor.
+# (Wording here is neutral on purpose: the app serves a workshop and a class.)
 ROUTE = [
     ("Lab 1 · A model becomes an app", "Context engineering",
      "ChatGPT is an *application*, not the model. The simplest possible app is **two messages** — a system "
@@ -62,14 +62,35 @@ ROUTE = [
      [("pages/7_7._Multi-agent_and_governance.py", "7 · Multi-agent & governance →")]),
 ]
 
-for stop, dims, desc, links in ROUTE:
-    with st.container(border=True):
-        c1, c2 = st.columns([3, 1])
-        with c1:
-            st.markdown(f"**{stop}**  \n🧭 *{dims}*  \n{desc}")
-        with c2:
-            for path, label in links:
-                st.page_link(path, label=label)
+# Two more labs, off the main route. They were deployed but unreachable (auto
+# page nav is off), so they are listed here and in the sidebar.
+MORE = [
+    ("Lab 8 · Attack it", "Red team",
+     "Controls only count if they hold up against an adversary. Run **injection, exfiltration and "
+     "unauthorized-write** attacks on an agent, then switch the controls on one at a time and watch each attack fail.",
+     [("pages/8_8._Red_team.py", "8 · Red team →")]),
+    ("Lab 9 · Is it ready to ship?", "Evaluate & validate",
+     "A demo proves it worked **once**. Measure it instead: a golden set of questions with known answers, an "
+     "LLM judge, a must-refuse case — rolled up into a **go / no-go**.",
+     [("pages/9_9._Evaluate_and_validate.py", "9 · Evaluate & validate →")]),
+]
+
+
+def _cards(items) -> None:
+    for stop, dims, desc, links in items:
+        with st.container(border=True):
+            c1, c2 = st.columns([3, 1])
+            with c1:
+                st.markdown(f"**{stop}**  \n🧭 *{dims}*  \n{desc}")
+            with c2:
+                for path, label in links:
+                    st.page_link(path, label=label)
+
+
+_cards(ROUTE)
+
+st.markdown("##### Going further — two more labs, on your own")
+_cards(MORE)
 
 st.divider()
 st.markdown(
@@ -77,16 +98,17 @@ st.markdown(
     "The seven labs are the **concepts**. The **Case** puts them together into a real agentic workflow — "
     "**Prior-Authorization Triage**: an orchestrator + specialist agents decide a *synthetic* coverage request "
     "against policy, **grounded in retrieval**, **judged by an LLM critic**, and **governed by a human approval "
-    "gate + an audit log**. We demo it live; **running it yourself is your homework**.\n\n"
+    "gate + an audit log**. It runs on your own machine.\n\n"
     "- 🏥 **[Prior-Authorization Triage ↗](https://github.com/prof-tcsmith/genai-workshop-labs/tree/main/prior-auth-agent)** — "
     "specialist agents over **A2A + a real MCP server**, RAG-grounded, with a human approval gate + audit. Runs locally "
     "via **Docker** (only an OpenAI key). *Synthetic data — a demonstration of AI system architecture, not medical advice.*"
 )
 
-with st.expander("Safety · session slides"):
+with st.expander("Safety · where these labs came from"):
     st.markdown(
-        "Session slides: [GenAI Day slides (60-min deck) ↗](https://prof-tcsmith.github.io/genai-workshop-labs/day.html) · "
-        "everything else: [the hub ↗](https://prof-tcsmith.github.io/genai-workshop-labs/)"
+        "These labs were built for a faculty GenAI workshop: "
+        "[its slides ↗](https://prof-tcsmith.github.io/genai-workshop-labs/day.html) · "
+        "[the hub ↗](https://prof-tcsmith.github.io/genai-workshop-labs/)"
     )
     st.markdown(
         "---\nYour key stays in your browser session only. Demos use the cheap `gpt-4o-mini` model with "

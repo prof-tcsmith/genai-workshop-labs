@@ -97,7 +97,3 @@ st.warning(
     "Ask it something off-topic, out of scope, or unsafe and it happily complies — "
     "nothing keeps it on task. **➡️ Next — Guardrails.**"
 )
-st.caption(
-    "Try it: ask a question, then a follow-up like 'and how do I undo that?' — memory "
-    "lets it follow along. Then ask something totally off-topic and watch it answer anyway."
-)
