@@ -22,9 +22,11 @@ import os
 import streamlit as st
 
 # --- OpenAI (default chat provider) + embeddings ---
-CHAT_MODEL = "gpt-4o-mini"
+# gpt-4o-mini, used until 2026-12-27, is shut down by OpenAI on 2027-01-14; its
+# deprecations page names gpt-6-luna as the replacement.
+CHAT_MODEL = "gpt-6-luna"
 EMBED_MODEL = "text-embedding-3-small"
-# --- Anthropic (Claude) chat provider — Haiku is the cheap/fast peer of gpt-4o-mini ---
+# --- Anthropic (Claude) chat provider — Haiku is the cheap/fast peer of the OpenAI model ---
 ANTHROPIC_CHAT_MODEL = "claude-haiku-4-5"
 
 MAX_TOKENS = 700
@@ -386,6 +388,19 @@ def _anthropic_kwargs(client, messages, tools, tool_choice, model, max_tokens):
 
 
 # ----------------------------------------------------------------- chat helpers
+def _openai_kwargs(kw: dict) -> dict:
+    """Shape a Chat Completions request for the current OpenAI models.
+
+    They take max_completion_tokens, not max_tokens. The gpt-6 family also rejects any
+    temperature but its default, and rejects function tools unless reasoning is off.
+    """
+    kw["max_completion_tokens"] = kw.pop("max_tokens")
+    if kw["model"].startswith("gpt-6"):
+        kw.pop("temperature", None)
+        kw["reasoning_effort"] = "none"
+    return kw
+
+
 def chat(client, messages, tools=None, tool_choice=None, model: str | None = None,
          max_tokens: int = MAX_TOKENS, temperature: float = 0.3):
     """Non-streaming completion. Returns an OpenAI-shaped response for both providers."""
@@ -400,7 +415,8 @@ def chat(client, messages, tools=None, tool_choice=None, model: str | None = Non
         calls = [_ToolCall(b.id, b.name, json.dumps(b.input)) for b in resp.content if b.type == "tool_use"]
         return _Resp(_Msg(text, calls))
 
-    kw = dict(model=model or client.chat_model, messages=messages, max_tokens=max_tokens, temperature=temperature)
+    kw = _openai_kwargs(dict(model=model or client.chat_model, messages=messages,
+                             max_tokens=max_tokens, temperature=temperature))
     if tools:
         kw["tools"] = tools
     if tool_choice:
@@ -438,8 +454,8 @@ def stream_assistant(client, messages, *, tools=None, tool_choice=None, model: s
                  for b in final.content if b.type == "tool_use"]
         return content, calls
 
-    kw = dict(model=model or client.chat_model, messages=messages, max_tokens=max_tokens,
-              temperature=temperature, stream=True)
+    kw = _openai_kwargs(dict(model=model or client.chat_model, messages=messages, max_tokens=max_tokens,
+                             temperature=temperature, stream=True))
     if tools:
         kw["tools"] = tools
     if tool_choice:

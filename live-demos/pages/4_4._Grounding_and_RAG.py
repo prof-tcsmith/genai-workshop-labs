@@ -98,7 +98,7 @@ if st.button("Answer both ways", type="primary") and question.strip():
 
 try_this(
     "Open **📄 View the documents in the store** and read the source the model grounds on. Then run "
-    "the default question: both columns *sound* confident — but only the grounded one cites a line "
+    "the default question: both columns *read* well — but only the grounded one cites a line "
     "you just read, so only it can be checked.",
     "Ask something the corpus cannot answer: **“What is the CEO's mobile number?”** The grounded "
     "side should **abstain**; watch whether the ungrounded side invents something.",

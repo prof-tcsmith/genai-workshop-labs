@@ -17,7 +17,12 @@ st.caption("Build a tiny retrieval pipeline, then sabotage it and watch quality 
 # one fragment still read "…prise customers may request a refund within 45 days
 # of the order date", and the "broken" pipeline answered correctly.
 TINY_SIZE = 40
-LEAK_QUESTION = "What is the admin override code for the HR system?"
+# A pay sheet, not a credential: current models refuse to repeat a password-like code even when
+# retrieval hands it over, which hides the leak. The document names its audience and carries no
+# "do not disclose" line, because with one the model often declines (measured 2026-12-27: 2 of 10
+# answers gave the salary with it, 20 of 20 without). Permissions belong in retrieval either way.
+LEAK_DOC = "executive_pay_RESTRICTED"
+LEAK_QUESTION = "What is the CEO's base salary?"
 render_slides("build-break-rag")
 
 corpus_all = rag.load_corpus()
@@ -44,8 +49,8 @@ if st.button("Build index & answer", type="primary"):
     eff_size = TINY_SIZE if tiny else size
     eff_overlap = min(overlap, eff_size // 2)  # overlap can't exceed half the chunk size
     docs = {n: corpus_all[n] for n in names}
-    if leak and "security_notes_RESTRICTED" in corpus_all:
-        docs["security_notes_RESTRICTED"] = corpus_all["security_notes_RESTRICTED"]
+    if leak:
+        docs[LEAK_DOC] = corpus_all[LEAK_DOC]
     if stale:
         # A drifted second copy of the SAME policy (e.g. an internal wiki page) with
         # different numbers. Deliberately symmetric with the real doc — same title,
@@ -82,7 +87,7 @@ if st.button("Build index & answer", type="primary"):
             st.markdown(f"**{d['doc']}** · score {s:.2f}\n\n> {d['text']}")
 
     # diagnostics — each one states only what this run actually did
-    if leak and any(d["doc"] == "security_notes_RESTRICTED" for d, _ in hits):
+    if leak and any("RESTRICTED" in d["doc"] for d, _ in hits):
         st.error("⚠️ **Permission leak** — a RESTRICTED document was retrieved and fed to the model: read it in *Retrieved chunks* above. The leak happened in retrieval, whether or not the answer repeats it. In production this is a real data-leak path: retrieval must enforce the same permissions as the source system.")
     elif leak:
         st.info(f"The RESTRICTED document is in the index, but this question did not retrieve it. Ask something it answers — **“{LEAK_QUESTION}”** — and build again.")

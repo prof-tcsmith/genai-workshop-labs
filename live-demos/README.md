@@ -56,7 +56,7 @@ before a session. `tests/` is not published by `sync-public.sh`.
 
 ## Notes
 - The key stays in the browser session only; demos use a cheap model
-  (`gpt-4o-mini` or `claude-haiku-4-5`) with capped output and a per-session request limit.
+  (`gpt-6-luna` or `claude-haiku-4-5`) with capped output and a per-session request limit.
 - Retrieval (Labs 4 and 5) uses an in-memory index over OpenAI embeddings, or a Pinecone index when a
   `pinecone_api_key` is set. Lab 6's order system is in memory, or Neon Postgres when a `database_url` is set.
 - **Library versions are pinned** in `requirements.txt` here and in the repo-root `requirements.txt`.

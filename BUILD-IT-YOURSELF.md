@@ -10,7 +10,7 @@ a GitHub repo linked to Streamlit Community Cloud, and an OpenAI API key.
 **The loop:** paste a prompt into Claude Code → review what it writes → `streamlit run app.py`
 to try it locally → `git push` → Streamlit Community Cloud redeploys.
 
-Work in an empty folder inside a git repo that Streamlit Community Cloud is linked to. Paste ONE prompt into Claude (Claude Code); it should produce a bare-bones app — no teaching commentary, just the working application. Every prompt assumes: Python · Streamlit · the official openai package · model gpt-4o-mini · python-dotenv, a .gitignore that excludes .env, and this key-resolution order in the code: a password-type sidebar input → st.secrets → the OPENAI_API_KEY environment variable (call load_dotenv() at startup so a local .env works) — warn and stop if none is set.
+Work in an empty folder inside a git repo that Streamlit Community Cloud is linked to. Paste ONE prompt into Claude (Claude Code); it should produce a bare-bones app — no teaching commentary, just the working application. Every prompt assumes: Python · Streamlit · the official openai package · model gpt-6-luna (send max_completion_tokens, not max_tokens; leave temperature out; set reasoning_effort to "none") · python-dotenv, a .gitignore that excludes .env, and this key-resolution order in the code: a password-type sidebar input → st.secrets → the OPENAI_API_KEY environment variable (call load_dotenv() at startup so a local .env works) — warn and stop if none is set.
 
 **Providing the key — once per environment:**
 

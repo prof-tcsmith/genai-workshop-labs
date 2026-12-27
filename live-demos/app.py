@@ -111,6 +111,6 @@ with st.expander("Safety · where these labs came from"):
         "[the hub ↗](https://prof-tcsmith.github.io/genai-workshop-labs/)"
     )
     st.markdown(
-        "---\nYour key stays in your browser session only. Demos use the cheap `gpt-4o-mini` model with "
+        "---\nYour key stays in your browser session only. Demos use the cheap `gpt-6-luna` model with "
         "capped output and a per-session request limit. Please don't paste sensitive data — shared key, teaching environment."
     )

@@ -12,7 +12,7 @@ st.caption("A system prompt + one message. **No memory. No guardrails.** This is
 render_slides("chatbot")
 
 st.info(
-    "**ChatGPT is an *application*, not the model.** The LLM (here, `gpt-4o-mini`) is "
+    "**ChatGPT is an *application*, not the model.** The LLM (here, `gpt-6-luna`) is "
     "one layer *inside* an app. The app's job is to assemble a request and send it to "
     "that model. The simplest possible app is just **two messages**:\n\n"
     "- a **system prompt** — your standing instructions that set the model's role, tone, "
@@ -89,7 +89,7 @@ with right:
         "Server-side the provider flattens that JSON into **one flat token sequence** using a "
         "**chat template** — reserved special tokens mark where each turn starts and stops. "
         "Illustrative (Llama-3 style, line-broken for legibility); hosted models "
-        "(`gpt-4o-mini`, Claude) apply their own template internally. And even this is a "
+        "(`gpt-6-luna`, Claude) apply their own template internally. And even this is a "
         "readable stand-in — the model reads **token IDs**, not characters."
     )
 

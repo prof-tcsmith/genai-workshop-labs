@@ -160,21 +160,24 @@ if st.button("Run eval", type="primary"):
             st.divider()
 
     st.markdown("**🔬 What does ❌ Not grounded look like?**")
-    st.caption(f'One question — *"{CONTRAST_Q}"* — asked two ways: **with** the policy and **without** it (model-only). Same confident tone; only one is backed by the source.')
+    st.caption(f'One question — *"{CONTRAST_Q}"* — asked two ways: **with** the policy and **without** it (model-only). Only one has a source behind it.')
     g_ans, _ = _answer(index, CONTRAST_Q, grounded=True)
     u_ans, _ = _answer(index, CONTRAST_Q, grounded=False)
     u_ok = "45" in u_ans
+    u_figure = any(ch.isdigit() for ch in u_ans)  # did the model alone commit to a number at all?
     gcol, ucol = st.columns(2)
     with gcol:
         st.markdown("**✅ Grounded** — with the policy")
         st.success(esc(g_ans.strip()[:200]))
     with ucol:
         st.markdown("**❌ Not grounded** — no source")
-        (st.success if u_ok else st.error)(esc(u_ans.strip()[:200]))
+        (st.success if u_ok else st.error if u_figure else st.warning)(esc(u_ans.strip()[:200]))
     # Say what THIS run did. The model-alone answer is not always wrong, and when it is
     # wrong it is not always "30 days" — a caption that asserts either can contradict the screen.
     if u_ok:
         st.caption("Same question, two very different reasons to believe the answer: this time the model-alone answer also says **45** — but nothing backs it. It is a guess that happened to match, and you could not have known that without the policy. *Demo only — not counted in the verdict.*")
+    elif not u_figure:
+        st.caption("Same question, same model: alone, it **gave no figure**, because nothing it was handed holds one. With the policy it says **45 days**, and you can check that. The document made the difference, not the model. *Demo only — not counted in the verdict.*")
     else:
         st.caption("Same question, opposite trustworthiness: the ungrounded answer is just as fluent and confident, but it **does not match the policy** — the documents say **45 days**. That's the hallucination grounding — and this eval — exist to catch. *Demo only — not counted in the verdict.*")
 

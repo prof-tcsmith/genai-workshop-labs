@@ -18,3 +18,4 @@ psycopg[binary]==3.3.4
 
 # cache-bust: 2026-07-23 Lab 6 Neon order store (orderstore.py; +psycopg)
 # cache-bust: 2026-12-26 versions pinned; Lab 6 gate + calculator; Labs 8-9 linked
+# cache-bust: 2026-12-27 gpt-6-luna (shared/core.py changed: full restart needed)

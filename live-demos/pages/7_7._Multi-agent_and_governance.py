@@ -428,7 +428,7 @@ with st.expander("🧾 Raw agent messages — the actual arrays sent to the mode
     else:
         st.caption("Research agent — the real messages array (system prompt, tool calls, tool results):")
         st.code(json.dumps(run["research_msgs"], indent=2, default=str)[:4500], language="json")
-        st.caption("Orchestrator — its messages (findings in, JSON decision out at temperature 0):")
+        st.caption("Orchestrator — its messages (findings in, JSON decision out):")
         st.code(json.dumps(run["orch_msgs"], indent=2, default=str)[:2500], language="json")
 
 # =============================================================================
